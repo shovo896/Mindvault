@@ -18,5 +18,8 @@ class LLMService:
         )
 
     def get_response(self, query):
-        response = self.conversational_chain.run(query)
-        return response 
+       try : 
+           response = self.conversational_chain.run(query)
+            return response
+       except Exception as e:
+            return f"An error occurred while processing the query: {str(e)}"
