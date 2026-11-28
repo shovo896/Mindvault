@@ -13,7 +13,7 @@ class LLMService:
         self.memory = ConversationBufferMemory(memory_key="chat_history", return_messages=True)
         self.conversational_chain = ConversationalRetrievalChain.from_llm(
             llm=self.llm, 
-            retriever=None,  # You can set a retriever here if needed
+            retriever=vector_store.vectorstore_.as_retriever(),  # You can set a retriever here if needed
             memory=self.memory
         )
 
