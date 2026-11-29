@@ -30,7 +30,31 @@ jobs:
 
 
 
-Continuous-Deployment:  
+Continuous-Deployment:   
+    needs : Continious-Integration 
+    runs-on : self-hosted 
+    steps : 
+      - name : Checkout 
+        uses : actions/checkout@v3 
+      - name : configure AWS credentials 
+        uses : aws-actions/configure-aws-credentials@v2 
+        with : 
+          aws-access-key-id : ${{ secrets.AWS_ACCESS_KEY_ID }} 
+          aws-secret-access-key : ${{ secrets.AWS_SECRET_ACCESS_KEY }} 
+          aws-region : ${{ secrets.AWS_DEFAULT_REGION }}
+      - name : Login to Amazon ECR 
+        id : login-ecr 
+        uses : aws-actions/amazon-ecr-login@v1 
+      - name : Pull and run Docker image on EC2 instance
+        env :
+          ECR_REGISTRY : ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY : ${{ secrets.ECR_REPOSITORY }}
+          IMAGE_TAG : ${{ github.sha }}
+        run : |
+          docker pull $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker stop mindvault || true
+          docker rm mindvault || true
+          docker run -d --name mindvault -p 5000:5000 $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
      
     
 
