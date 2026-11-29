@@ -3,7 +3,7 @@ from services .storage_service import S3Storage
 from services.llm_service import LLMService
 from config import Config 
 import os
-from langchain.document_loaders import DirectoryLoader, 
+from langchain.document_loaders import DirectoryLoader, TextLoader, 
 from langchain.text_splitter import RecursiveCharacterTextSplitter 
 import logging 
 import tempfile 
@@ -19,6 +19,27 @@ llm_service = LLMService(retriever=vector_store.vectorstore.as_retriever())
 ## configure logging 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
+
+
+
+def process_document(file_path):
+    temp_dir = tempfile.mkdtemp() 
+    temp_file_path = os.path.join(temp_dir, os.path.basename(file_path)) 
+    
+try : 
+    file_save(temp_path, file_path)
+    
+    if file_path.endswith(".pdf"):
+        loader = DirectoryLoader(temp_dir, glob="*.pdf", loader_cls=PyPDFLoader)
+        documents = loader.load() 
+    elif file_path.endswith(".txt"): 
+        loader = DirectoryLoader(temp_dir, glob="*.txt", loader_cls=TextLoader)
+        documents = loader.load()
+    else : 
+        raise ValueError("Unsupported file type. Only PDF and TXT files are supported.") 
+    
+    
+    
 
 
 
