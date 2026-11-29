@@ -1,6 +1,6 @@
 const apiBase =
   location.port === "5500" && ["127.0.0.1", "localhost"].includes(location.hostname)
-    ? `http://${location.hostname}:5000`
+    ? `http://${location.hostname}:5050`
     : "";
 
 const uploadInput = document.querySelector("#document-upload");
