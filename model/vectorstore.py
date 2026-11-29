@@ -4,7 +4,7 @@ from langchain_core.embeddings import OpenAIEmbeddings
 
 class VectorStore: 
     def __init__(self, persist_directory: str = "vector_store"):
-        self.persist_directory = persist_directory
+        self.persist_directory = path.join(persist_directory)
         self.embedding_model = OpenAIEmbeddings()
         self.client = chromadb.Client()
         self.collection = self.client.get_or_create_collection("knowledge_base")
