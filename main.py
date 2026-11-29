@@ -1,63 +1,92 @@
-from model.vectorstore import VectorStore
-from services .storage_service import S3Storage
-from services.llm_service import LLMService
-from config import Config 
-import os
-from langchain.document_loaders import DirectoryLoader, TextLoader, 
-from langchain.text_splitter import RecursiveCharacterTextSplitter 
-import logging 
-import tempfile 
+"""Document ingestion helpers for the Mindvault knowledge base."""
+
+from __future__ import annotations
+
+import logging
+import shutil
+import tempfile
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from langchain_core.documents import Document
+    from model.vectorstore import VectorStore
+    from services.llm_service import LLMService
+    from services.storage_service import S3Storage
 
 
-vector_store = VectorStore(persist_directory=Config.VECTOR_STORE_DIR)
-storage_service = S3Storage() 
-llm_service = LLMService(retriever=vector_store.vectorstore.as_retriever()) 
-
-
-
-
-## configure logging 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+)
 logger = logging.getLogger(__name__)
 
 
+def process_document(file_path: str | Path) -> list[Document]:
+    """Load a local PDF or text file and split it into retrieval-ready chunks.
 
-def process_document(file_path):
-    temp_dir = tempfile.mkdtemp() 
-    temp_file_path = os.path.join(temp_dir, os.path.basename(file_path)) 
-    
-try : 
-    file_save(temp_path, file_path)
-    
-    if file_path.endswith(".pdf"):
-        loader = DirectoryLoader(temp_dir, glob="*.pdf", loader_cls=PyPDFLoader)
-        documents = loader.load() 
-    elif file_path.endswith(".txt"): 
-        loader = DirectoryLoader(temp_dir, glob="*.txt", loader_cls=TextLoader)
-        documents = loader.load()
-    else : 
-        raise ValueError("Unsupported file type. Only PDF and TXT files are supported.") 
-    
-    
-        text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200) 
-        results = text_splitter.split_documents(documents)
-        text_chunks = [doc.page_content for doc in results]
+    The source is copied to a temporary directory so loaders that need an
+    on-disk file can operate safely. The returned ``Document`` objects retain
+    their metadata and can be passed directly to ``VectorStore.add_documents``.
+    """
+    source = Path(file_path).expanduser().resolve()
+    if not source.is_file():
+        raise FileNotFoundError(f"Document not found: {source}")
 
-    return text_chunks 
+    suffix = source.suffix.lower()
+    if suffix not in {".pdf", ".txt"}:
+        raise ValueError("Unsupported file type. Only PDF and TXT files are supported.")
 
+    # Keep module imports lightweight: this lets commands such as ``--help``
+    # work even when optional ingestion dependencies are not installed yet.
+    from langchain_community.document_loaders import PyPDFLoader, TextLoader
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-finally: 
-    # Clean up the temporary directory
-    if os.path.exists(temp_dir):
-        for temp_file in os.listdir(temp_dir):
-            os.remove(os.path.join(temp_dir, temp_file))
-        os.rmdir(temp_dir) 
+    with tempfile.TemporaryDirectory(prefix="mindvault_") as temporary_directory:
+        temporary_path = Path(temporary_directory) / source.name
+        shutil.copy2(source, temporary_path)
 
+        if suffix == ".pdf":
+            documents = PyPDFLoader(str(temporary_path)).load()
+        else:
+            documents = TextLoader(str(temporary_path), encoding="utf-8").load()
 
-   
-
-
-
+    chunks = RecursiveCharacterTextSplitter(
+        chunk_size=1000,
+        chunk_overlap=200,
+    ).split_documents(documents)
+    logger.info("Processed %s into %d chunks.", source.name, len(chunks))
+    return chunks
 
 
+def get_services() -> tuple[VectorStore, S3Storage, LLMService]:
+    """Create external services only when the application actually needs them."""
+    from config import Config
+    from model.vectorstore import VectorStore
+    from services.llm_service import LLMService
+    from services.storage_service import S3Storage
 
+    persist_directory = getattr(Config, "VECTOR_STORE_DIR", None) or getattr(
+        Config, "VECTOR_STORE_PATH", None
+    ) or "vector_store"
+    vector_store = VectorStore(persist_directory=persist_directory)
+    storage_service = S3Storage()
+    llm_service = LLMService(retriever=vector_store.vectorstore.as_retriever())
+    return vector_store, storage_service, llm_service
+
+
+def ingest_document(file_path: str | Path) -> int:
+    """Chunk and store one local document, returning the number of chunks."""
+    vector_store, _, _ = get_services()
+    chunks = process_document(file_path)
+    vector_store.add_documents(chunks)
+    return len(chunks)
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Add a PDF or TXT file to Mindvault.")
+    parser.add_argument("file", type=Path, help="Path to a PDF or UTF-8 text file")
+    arguments = parser.parse_args()
+    print(f"Added {ingest_document(arguments.file)} chunks.")
