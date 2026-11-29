@@ -39,8 +39,17 @@ try :
         raise ValueError("Unsupported file type. Only PDF and TXT files are supported.") 
     
     
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200) 
-    
+        text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200) 
+        results = text_splitter.split_documents(documents)
+        text_chunks = [doc.page_content for doc in results]
+
+    return text_chunks 
+
+
+   
+
+
+
 
 
 
