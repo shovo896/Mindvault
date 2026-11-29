@@ -7,9 +7,9 @@ import shutil
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
-from flask import Flask,request, jsonify,render_template
+from flask import Flask, render_template
 
-app= Flask(__name__) 
+app = Flask(__name__, template_folder="template", static_folder="static")
 
 
 
@@ -28,9 +28,9 @@ logger = logging.getLogger(__name__)
 
 
 
-@app.route('/') 
-def index(): 
-    return render_template('index.html') 
+@app.route("/")
+def index():
+    return render_template("index.html")
 
 
 
