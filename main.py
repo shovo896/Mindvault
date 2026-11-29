@@ -46,6 +46,14 @@ try :
     return text_chunks 
 
 
+finally: 
+    # Clean up the temporary directory
+    if os.path.exists(temp_dir):
+        for temp_file in os.listdir(temp_dir):
+            os.remove(os.path.join(temp_dir, temp_file))
+        os.rmdir(temp_dir) 
+
+
    
 
 
