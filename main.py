@@ -11,6 +11,7 @@ import tempfile
 
 vector_store = VectorStore(persist_directory=Config.VECTOR_STORE_DIR)
 storage_service = S3Storage() 
+llm_service = LLMService(retriever=vector_store.vectorstore.as_retriever()) 
 
 
 
