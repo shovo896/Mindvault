@@ -1,3 +1,8 @@
 .env
 
 vector_store
+
+# Python build and editor artifacts
+__pycache__/
+*.py[cod]
+.DS_Store
