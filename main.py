@@ -39,6 +39,7 @@ try :
         raise ValueError("Unsupported file type. Only PDF and TXT files are supported.") 
     
     
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200) 
     
 
 
