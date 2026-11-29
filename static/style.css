@@ -92,6 +92,8 @@ h2 { margin-bottom: 0; font-size: 1.35rem; letter-spacing: -.05em; }
 .privacy-note span { color: var(--pine); }
 .privacy-note p { margin: 0; }
 .privacy-note strong { color: var(--ink); }
+.request-status { min-height: 1.25rem; margin: 14px 0 0; color: var(--pine); font-size: .78rem; font-weight: 600; line-height: 1.5; }
+.request-status.is-error { color: #b42318; }
 
 .activity-card { display: flex; flex-direction: column; }
 .empty-state { display: grid; justify-items: center; margin: auto 0; text-align: center; }

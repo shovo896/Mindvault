@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import shutil
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -44,24 +43,27 @@ def process_document(file_path: str | Path) -> list[Document]:
     """Load a local PDF or text file and split it into retrieval-ready chunks."""
     source = _validate_document_path(file_path)
 
-    # Keep application startup fast and do not require document libraries to
-    # render the home page.
-    from langchain_community.document_loaders import PyPDFLoader, TextLoader
-    from langchain_text_splitters import RecursiveCharacterTextSplitter
+    if source.suffix.lower() == ".pdf":
+        from pypdf import PdfReader
 
-    with tempfile.TemporaryDirectory(prefix="mindvault_") as temporary_directory:
-        temporary_path = Path(temporary_directory) / source.name
-        shutil.copy2(source, temporary_path)
+        pages = [page.extract_text() or "" for page in PdfReader(str(source)).pages]
+    else:
+        pages = [source.read_text(encoding="utf-8", errors="replace")]
 
-        if source.suffix.lower() == ".pdf":
-            documents = PyPDFLoader(str(temporary_path)).load()
-        else:
-            documents = TextLoader(str(temporary_path), encoding="utf-8").load()
-
-    chunks = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=200,
-    ).split_documents(documents)
+    chunks = []
+    chunk_size, overlap = 1000, 200
+    for page_number, page_text in enumerate(pages, start=1):
+        start = 0
+        while start < len(page_text):
+            content = page_text[start : start + chunk_size].strip()
+            if content:
+                chunks.append(
+                    {
+                        "page_content": content,
+                        "metadata": {"source": source.name, "page": page_number},
+                    }
+                )
+            start += chunk_size - overlap
     logger.info("Processed %s into %d chunks.", source.name, len(chunks))
     return chunks
 
@@ -81,7 +83,7 @@ def get_llm_service(vector_store: VectorStore) -> LLMService:
     """Create the LLM service with the active vector-store retriever."""
     from services.llm_service import LLMService
 
-    return LLMService(retriever=vector_store.vectorstore.as_retriever())
+    return LLMService(retriever=vector_store)
 
 
 def ingest_document(file_path: str | Path) -> int:
@@ -145,6 +147,22 @@ def ask():
         return jsonify(error="Mindvault could not answer that question. Check server logs."), 500
 
     return jsonify(answer=answer), 200
+
+
+@app.get("/status")
+def status():
+    """Return the number of stored chunks for the workspace UI."""
+    return jsonify(sources=get_vector_store().document_count)
+
+
+@app.after_request
+def allow_live_server_requests(response):
+    """Allow the local VS Code Live Server preview to call this Flask API."""
+    origin = request.headers.get("Origin", "")
+    if origin in {"http://127.0.0.1:5500", "http://localhost:5500"}:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    return response
 
 
 @app.errorhandler(413)

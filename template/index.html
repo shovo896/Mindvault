@@ -70,7 +70,7 @@
             </p>
           </div>
 
-          <form class="ask-form" action="#" method="get">
+          <form id="ask-form" class="ask-form">
             <label class="sr-only" for="question">Ask a question about your documents</label>
             <div class="ask-input-wrap">
               <span class="spark" aria-hidden="true">✦</span>
@@ -97,11 +97,11 @@
                 <p class="eyebrow">KNOWLEDGE BASE</p>
                 <h2>Add a source</h2>
               </div>
-              <span class="source-count">0 sources</span>
+              <span id="source-count" class="source-count">0 sources</span>
             </div>
 
             <label class="upload-zone" for="document-upload">
-              <input id="document-upload" type="file" accept=".pdf,.txt" />
+              <input id="document-upload" name="file" type="file" accept=".pdf,.txt" />
               <span class="upload-icon" aria-hidden="true">↑</span>
               <strong>Drop a document here</strong>
               <span>or choose a PDF or TXT file from your computer</span>
@@ -112,6 +112,7 @@
               <span aria-hidden="true">◈</span>
               <p><strong>Your data stays yours.</strong> Documents are processed only for this workspace.</p>
             </div>
+            <p id="upload-status" class="request-status" role="status" aria-live="polite"></p>
           </article>
 
           <article id="activity" class="activity-card">
@@ -127,6 +128,7 @@
               <div class="empty-orb" aria-hidden="true"><span>✦</span></div>
               <h3>Your vault is waiting.</h3>
               <p>Upload your first source, then ask Mindvault questions in plain language.</p>
+              <p id="answer-status" class="request-status" role="status" aria-live="polite"></p>
             </div>
 
             <div class="steps" aria-label="Getting started steps">
@@ -138,5 +140,6 @@
         </section>
       </main>
     </div>
+    <script src="../static/app.js"></script>
   </body>
 </html>
