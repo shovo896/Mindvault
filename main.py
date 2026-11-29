@@ -3,6 +3,14 @@ from services .storage_service import S3Storage
 from services.llm_service import LLMService
 from config import Config 
 import os
-from langchain.document_loaders import DirectoryLoader, TextLoader
+from langchain.document_loaders import DirectoryLoader, 
+from langchain.text_splitter import RecursiveCharacterTextSplitter 
+import logging 
+import tempfile 
+
+
+vector_store = VectorStore(persist_directory=Config.VECTOR_STORE_DIR)
+storage_service = S3Storage() 
+
 
 
