@@ -97,6 +97,30 @@ def ingest_document(file_path: str | Path) -> int:
     return len(chunks)
 
 
+
+@app.route("/upload", methods=["POST"])
+def upload():
+    if "file" not in request.files:
+        return jsonify({"error": "No file provided"}), 400
+
+    file = request.files["file"]
+    if file.filename == "":
+        return jsonify({"error": "No file selected"}), 400
+
+    if file:
+        # Save the uploaded file to a temporary location
+        with tempfile.TemporaryDirectory(prefix="mindvault_") as temporary_directory:
+            temporary_path = Path(temporary_directory) / file.filename
+            file.save(str(temporary_path))
+
+            # Process the uploaded document
+            num_chunks = ingest_document(temporary_path)
+
+        return jsonify({"message": f"Successfully added {num_chunks} chunks."}), 200
+
+    return jsonify({"error": "Failed to upload file"}), 500
+
+
 if __name__ == "__main__":
     import argparse
 
