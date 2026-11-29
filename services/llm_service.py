@@ -1,50 +1,56 @@
-from typing import Optional
+"""Groq-backed question answering for indexed Mindvault documents."""
 
-from langchain.chains import ConversationalRetrievalChain
-from langchain.memory import ConversationBufferMemory
-from langchain_core.messages import HumanMessage
-from langchain_core.retrievers import BaseRetriever
-from langchain_groq import ChatGroq
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from config import Config
 
+if TYPE_CHECKING:
+    from model.vectorstore import VectorStore
+
 
 class LLMService:
-    """Chat service backed by Groq, with optional retrieval augmentation."""
+    """Answer questions using Groq and relevant locally indexed document chunks."""
 
-    def __init__(self, retriever: Optional[BaseRetriever] = None) -> None:
+    def __init__(self, retriever: VectorStore) -> None:
         if not Config.GROQ_API_KEY:
             raise ValueError("GROQ_API_KEY is not configured. Add it to your .env file.")
+        from groq import Groq
 
-        self.llm = ChatGroq(
-            model="openai/gpt-oss-120b",
-            groq_api_key=Config.GROQ_API_KEY,
-            temperature=0.7,
-        )
-        self.memory = ConversationBufferMemory(
-            memory_key="chat_history",
-            return_messages=True,
-        )
-        self.conversational_chain = None
-
-        if retriever is not None:
-            self.conversational_chain = ConversationalRetrievalChain.from_llm(
-                llm=self.llm,
-                retriever=retriever,
-                memory=self.memory,
-            )
+        self.client = Groq(api_key=Config.GROQ_API_KEY)
+        self.retriever = retriever
+        self.model = Config.GROQ_MODEL
 
     def get_response(self, query: str) -> str:
-        """Return a response, using retrieval when a retriever was provided."""
+        """Retrieve document context and return a grounded answer."""
         if not query or not query.strip():
             raise ValueError("Query cannot be empty.")
 
-        if self.conversational_chain is not None:
-            response = self.conversational_chain.invoke({"question": query})
-            return response["answer"]
+        matches = self.retriever.similarity_search(query, k=4)
+        if not matches:
+            return "I could not find that information in your uploaded documents."
 
-        chat_history = self.memory.load_memory_variables({})["chat_history"]
-        response = self.llm.invoke([*chat_history, HumanMessage(content=query)])
-        answer = str(response.content)
-        self.memory.save_context({"input": query}, {"output": answer})
-        return answer
+        context = "\n\n---\n\n".join(
+            f"Source: {item['metadata'].get('source', 'uploaded document')}\n{item['page_content']}"
+            for item in matches
+        )
+        completion = self.client.chat.completions.create(
+            model=self.model,
+            temperature=0.2,
+            max_tokens=700,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Answer only from the supplied Mindvault document context. "
+                        "If the context does not contain the answer, say so clearly."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": f"Context:\n{context}\n\nQuestion: {query}",
+                },
+            ],
+        )
+        return (completion.choices[0].message.content or "No answer was returned.").strip()
