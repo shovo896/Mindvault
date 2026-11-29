@@ -9,6 +9,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from flask import Flask,request, jsonify,render_template
 
+app= Flask(__name__) 
+
+
 
 if TYPE_CHECKING:
     from langchain_core.documents import Document
@@ -22,6 +25,12 @@ logging.basicConfig(
     format="%(asctime)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+
+
+@app.route('/') 
+def index(): 
+    return render_template('index.html') 
 
 
 def process_document(file_path: str | Path) -> list[Document]:
