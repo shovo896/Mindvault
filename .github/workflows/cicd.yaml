@@ -32,8 +32,11 @@ jobs:
           ECR_REPOSITORY: ${{ secrets.ECR_REPO }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          docker build --tag "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" .
-          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          ECR_REPOSITORY="$(printf '%s' "$ECR_REPOSITORY" | tr -d '\r\n')"
+          test -n "$ECR_REPOSITORY"
+          IMAGE="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          docker build --tag "$IMAGE" .
+          docker push "$IMAGE"
 
   deploy:
     name: Deploy on EC2
@@ -59,6 +62,8 @@ jobs:
           GROQ_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           set -eu
+          ECR_REPOSITORY="$(printf '%s' "$ECR_REPOSITORY" | tr -d '\r\n')"
+          test -n "$ECR_REPOSITORY"
           IMAGE="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
           docker pull "$IMAGE"
           docker rm --force mindvault 2>/dev/null || true
