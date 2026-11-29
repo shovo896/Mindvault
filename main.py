@@ -33,6 +33,9 @@ def index():
     return render_template('index.html') 
 
 
+
+
+
 def process_document(file_path: str | Path) -> list[Document]:
     """Load a local PDF or text file and split it into retrieval-ready chunks.
 
